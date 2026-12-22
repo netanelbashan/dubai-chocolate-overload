@@ -1,0 +1,38 @@
+@font-face{font-family:"Karantina";font-style:normal;font-weight:700;font-display:swap;src:url("פונטים/Karantina-hebrew-700.woff2") format("woff2");unicode-range:U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F}
+@font-face{font-family:"Karantina";font-style:normal;font-weight:700;font-display:swap;src:url("פונטים/Karantina-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Heebo";font-style:normal;font-weight:400;font-display:swap;src:url("פונטים/Heebo-hebrew.woff2") format("woff2");unicode-range:U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F}
+@font-face{font-family:"Heebo";font-style:normal;font-weight:400;font-display:swap;src:url("פונטים/Heebo-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Heebo";font-style:normal;font-weight:700;font-display:swap;src:url("פונטים/Heebo-hebrew.woff2") format("woff2");unicode-range:U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F}
+@font-face{font-family:"Heebo";font-style:normal;font-weight:700;font-display:swap;src:url("פונטים/Heebo-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+
+:root{
+  /* צבעים ראשיים: 60 / 30 / 10 */
+  --bg:#DCE58C;        /* רקע: קרם פיסטוק */
+  --ink:#2B120A;       /* טקסט: שוקולד מריר */
+  --accent:#AF3900;    /* כפתורים והדגשות: קדאיף שרוף */
+  --on-accent:#FFFFFF;  /* טקסט על כפתור */
+  /* צבעים מורחבים: רק לרקעי המסע ולמשטחים */
+  --vanilla:#FFF4D6;   /* שדות וכרטיסים */
+  --milk:#6B2F1A;      /* רקע לשכבות שוקולד */
+  --pistachio:#59660F; /* רקע לשכבות פיסטוק */
+  --error:#9B0F2E;     /* שגיאה בלבד, תמיד עם מילים */
+  /* פונטים */
+  --font-title:"Karantina",sans-serif; /* 700 */
+  --font-body:"Heebo",sans-serif;      /* 400 / 700 */
+  /* 5 גדלים */
+  --t-huge:clamp(88px,15vw,220px);  /* שורה 0.8 */
+  --t-title:clamp(52px,6vw,88px);   /* שורה 0.9 */
+  --t-sub:clamp(30px,2.6vw,38px);   /* שורה 1 */
+  --t-body:18px;                    /* שורה 1.6 */
+  --t-tiny:14px;                    /* שורה 1.4, משקל 700 */
+  /* 5 רווחים */
+  --s-1:8px; --s-2:16px; --s-3:32px; --s-4:64px; --s-5:clamp(72px,10vw,144px);
+  /* פינות לפי תפקיד */
+  --r-field:8px; --r-card:20px; --r-pill:99px;
+  /* הצורה החוזרת: הכוס */
+  --cup:polygon(0 0,100% 0,88% 100%,12% 100%);
+  /* תנועה */
+  --ease-pour:cubic-bezier(.23,1,.32,1);  --d-pour:600ms;  /* נמזג: כניסות */
+  --ease-land:cubic-bezier(.77,0,.175,1); --d-land:350ms;  /* נוחת: מעברים */
+  --d-touch:160ms;                                         /* ריחוף ולחיצה */
+}
