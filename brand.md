@@ -49,7 +49,8 @@
 - `חומרים`: הסרטון, תמונת הכוס, והרכיבים בלי רקע.
 
 ## GitHub
-- יש מאגר מקומי בתיקיית הפרויקט. היעד: מאגר `dubai-chocolate-overload` בחשבון `netanelbashan`. עוד לא הועלה, כי המחשב מחובר ל-`tiferetbashan`.
+- המאגר: https://github.com/netanelbashan/dubai-chocolate-overload (ציבורי). האתר: https://netanelbashan.github.io/dubai-chocolate-overload/
+- תיקיית `השראות` לא עולה ל-GitHub, היא נשארת רק במחשב.
 - האתר מוכן ל-GitHub Pages: `.github/workflows/pages.yml` בונה ומפרסם אותו בכל העלאה ל-`main`.
 - קבצים מ-`site/public` נקראים תמיד דרך `asset()` (`site/lib/asset.ts`), אחרת הם לא ייטענו ב-Pages.
 
