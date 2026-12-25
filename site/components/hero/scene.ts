@@ -1,3 +1,4 @@
+import { asset } from "@/lib/asset";
 import * as THREE from "three";
 import { createCream } from "./cream";
 import { createFilm, locate, rim, SCREENS, TOTAL, type Film } from "@/components/journey/film";
@@ -37,6 +38,16 @@ const JOURNEY: Home[] = [
   ["chocolate", .12, .16, .10, 120, .35, 8], ["kadaif", .055, .34, .06, 80, .2, 8], ["pistachio1", .79, .80, .055, 60, .8, 8],
   ["brownie1", .15, .27, .12, 100, -.2, 9], ["pistachio1", .80, .60, .06, 90, .4, 9], ["kadaif", .88, .72, .08, 60, 0, 9],
 ];
+// the finished cup: these burst out of it and stay around it. Step 10.
+const DONE = 10;
+const READY: Home[] = [
+  ["brownie1", .075, .49, .15, 110, -.2, DONE], ["kadaif", .195, .41, .11, 60, .3, DONE], ["vanilla", .17, .65, .12, 130, 0, DONE], ["pistachio1", .05, .70, .07, 150, -.5, DONE],
+  ["crumble", .285, .415, .07, 20, 0, DONE], ["chocolate", .745, .69, .10, 110, .35, DONE], ["pistachio2", .93, .715, .055, 80, .6, DONE], ["brownie3", .845, .70, .085, 60, .3, DONE],
+];
+const READY_TALL: Home[] = [
+  ["brownie1", .095, .33, .19, 110, -.2, DONE], ["kadaif", .12, .15, .17, 60, .3, DONE], ["vanilla", .90, .29, .17, 110, 0, DONE], ["pistachio1", .07, .225, .08, 150, -.5, DONE],
+  ["crumble", .62, .07, .12, 20, 0, DONE], ["chocolate", .92, .40, .13, 90, .35, DONE],
+];
 const JOURNEY_TALL: Home[] = JOURNEY.filter((h, i, all) => all.filter((o) => o[6] === h[6]).indexOf(h) < 2)
   .map(([k, x, , size, z, t, s], i) => [k, x < .5 ? .095 : .905, (x < .5 ? .15 : .30) + (i % 3) * .035, size * 1.35, z, t, s]);
 
@@ -56,7 +67,8 @@ void main(){ vUv = uv; vN0 = normal; vec3 p = position; float k = clamp(p.y / 12
 const cupFrag = /* glsl */ `
 precision highp float; uniform sampler2D uMap; uniform float uTime, uFade; uniform vec2 uPointer; varying vec2 vUv; varying vec3 vN, vN0, vP;
 ${LIGHT}
-float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+// no sine here: neighbouring cells came out slightly different and cut the pour into slices
+float h1(vec2 p){ p = mod(p, 289.); vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h1(i), h1(i+vec2(1,0)), f.x), mix(h1(i+vec2(0,1)), h1(i+vec2(1,1)), f.x), f.y); }
 void main(){
   float iy = 1240. - vP.y, ix = vP.x + 538.;              // back to picture coordinates
@@ -134,19 +146,19 @@ function relief(h: Int16Array, m: Uint8Array, gw: number, gh: number, step: numb
 
 type Bit = {
   kind: Kind; mesh: THREE.Mesh; r: number; home: THREE.Vector3; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; tilt: number; seed: number;
-  state: "free" | "held" | "dive" | "gone"; t: number; from: THREE.Vector3; loose: number; step: number; to: THREE.Vector3; on: boolean;
+  state: "free" | "held" | "dive" | "gone"; t: number; from: THREE.Vector3; loose: number; step: number; to: THREE.Vector3; on: boolean; k: number;
 };
 
-export type WorldScene = { setPaused(p: boolean): void; dispose(): void; enter(): void };
+export type WorldScene = { setPaused(p: boolean): void; point(id: string | null): void; dispose(): void; enter(): void };
 
-export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; journey: HTMLElement; slot: HTMLElement; scene: HTMLCanvasElement; cream: HTMLCanvasElement; film: HTMLCanvasElement; glow: HTMLCanvasElement; reduced: boolean; onStep(i: number): void; onFilmError(): void }): Promise<WorldScene> {
+export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; journey: HTMLElement; slot: HTMLElement; bigSlot: HTMLElement; scene: HTMLCanvasElement; cream: HTMLCanvasElement; film: HTMLCanvasElement; glow: HTMLCanvasElement; reduced: boolean; onStep(i: number): void; onFilmError(): void }): Promise<WorldScene> {
   const { root, slot, reduced } = o, stage = o.scene.parentElement!;
   const load = (u: string) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); });
   const tex = (u: string) => new THREE.TextureLoader().loadAsync(u);
-  const [cupBin, bitBin, cupTex, bitTex] = await Promise.all([load("/hero/cup.bin"), load("/hero/bits.bin"), tex("/hero/cup.webp"), tex("/hero/bits.webp")]);
+  const [cupBin, bitBin, cupTex, bitTex] = await Promise.all([load(asset("/hero/cup.bin")), load(asset("/hero/bits.bin")), tex(asset("/hero/cup.webp")), tex(asset("/hero/bits.webp"))]);
 
   const renderer = new THREE.WebGLRenderer({ canvas: o.scene, alpha: true, antialias: true, powerPreference: "high-performance" });
-  renderer.setClearColor(0, 0);
+  renderer.setClearColor(0, 0); renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; // the check holds up the start
   const cream = createCream(o.cream);
   for (const t of [cupTex, bitTex]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 200, 5000);
@@ -179,9 +191,9 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
   const dp = Array.from({ length: DROPS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: 0, life: 0 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3();
 
-  let homeS = 1, filmS = 1, fw = 1, fh = 1, filmX = 0, filmY = 0, heroH = 1, journeyRun = 1;
+  let homeS = 1, filmS = 1, fw = 1, fh = 1, filmX = 0, filmY = 0, heroH = 1, journeyRun = 1, pinH = 1, endRun = 1, readyS = 1;
   let W = 1, H = 1, S = 1, wide = true, list = WIDE;
-  const cupAt = new THREE.Vector3(), homeAt = new THREE.Vector3(), filmAt = new THREE.Vector3(), shadow = new THREE.Vector4(), center = new THREE.Vector2();
+  const cupAt = new THREE.Vector3(), homeAt = new THREE.Vector3(), filmAt = new THREE.Vector3(), readyAt = new THREE.Vector3(), shadow = new THREE.Vector4(), center = new THREE.Vector2();
   const blobs = Array.from({ length: 18 }, () => new THREE.Vector4());
   const imgY = (y: number) => cupAt.y + (BASE - y) * S;   // picture row -> world
 
@@ -197,14 +209,17 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
     homeAt.set(x - w / 2, h / 2 - y, 0);
     fw = o.film.offsetWidth; fh = o.film.offsetHeight; filmS = fw / IMG_W; filmX = (w - fw) / 2; filmY = o.film.offsetTop;
     filmAt.set(filmX + AXIS * filmS - w / 2, h / 2 - (filmY + BASE * filmS), 0);
-    heroH = o.hero.offsetHeight; journeyRun = Math.max(1, o.journey.offsetHeight - (o.journey.firstElementChild as HTMLElement).offsetHeight);
+    heroH = o.hero.offsetHeight; pinH = (o.journey.firstElementChild as HTMLElement).offsetHeight; journeyRun = Math.max(1, o.journey.offsetHeight - pinH);
+    // the finished cup is measured from the bottom of the world: that is where the stage comes to rest
+    const br = o.bigSlot.getBoundingClientRect(); readyS = br.width / IMG_W; endRun = Math.max(1, rr.height - h - heroH - journeyRun);
+    readyAt.set(br.left - rr.left + AXIS * readyS - w / 2, h / 2 - (h - (rr.bottom - br.top) + BASE * readyS), 0);
     center.set((x / w) * (w / h), 1 - (sr.top - rr.top + 760 * S) / h);
     list = !wide ? TALL : w < 1180 ? MID : WIDE; const unit = Math.min(w, h * (wide ? 1.5 : .75));
     if (!bits.length || before !== list) {
       bits.forEach((b) => scene.remove(b.mesh));
       bits = [...list, ...(reduced ? [] : extra())].map(([kind, , , , , tilt, st = -1], i) => {
         const mesh = new THREE.Mesh(geos[kind], bitMat); scene.add(mesh);
-        return { kind, mesh, r: 1, home: new THREE.Vector3(), p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), tilt, seed: i * 1.7, state: "free", t: 0, from: new THREE.Vector3(), loose: 0, step: st, to: new THREE.Vector3(), on: st < 0 } as Bit;
+        return { kind, mesh, r: 1, home: new THREE.Vector3(), p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), tilt, seed: i * 1.7, state: "free", t: 0, from: new THREE.Vector3(), loose: 0, step: st, to: new THREE.Vector3(), on: st < 0, k: 1 } as Bit;
       });
       bits.forEach((b) => b.p.set(NaN, 0, 0));
     }
@@ -217,13 +232,14 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
     });
   }
 
-  const extra = () => (list === TALL ? JOURNEY_TALL : JOURNEY);
+  const extra = () => (list === TALL ? [...JOURNEY_TALL, ...READY_TALL] : [...JOURNEY, ...READY]);
   const A = new THREE.Vector3();
   /** Where a piece waits when it is not its turn: outside the screen, on its own side. */
   function away(b: Bit) { const side = b.home.x < 0 ? -1 : 1; return A.set(side * (W / 2 + b.r * 2.2), b.home.y + (b.step < flow.step ? .3 : -.3) * H, b.home.z); }
 
   // ---- scroll: k takes the cup from the hero to the film, then the film runs
-  const flow = { k: 0, ks: 0, at: 0, ats: 0, ck: 0, step: 0, time: 0, flood: -1 };
+  const flow = { k: 0, ks: 0, at: 0, ats: 0, r: 0, rs: 0, ck: 0, cr: 0, step: 0, time: 0, flood: -1, dawn: -1 };
+  let served = false, pointed: string | null = null;
   const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   let allAsked = false, entered = 0;
   let film: Film | null = null, filmOn = false, shownStep = -1;
@@ -236,32 +252,38 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
     if (reduced || !film) { flow.flood = -1; return; }
     const s = -root.getBoundingClientRect().top;
     flow.k = Math.min(1, Math.max(0, s / heroH)); flow.at = Math.min(1, Math.max(0, (s - heroH) / journeyRun)) * TOTAL;
+    const past = s - heroH - journeyRun; flow.r = Math.min(1, Math.max(0, past / endRun));
     if (!allAsked && entered && (s > 40 || performance.now() - entered > 2500)) { allAsked = true; film.load(!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData); }
-    if (Math.abs(flow.k - flow.ks) + Math.abs(flow.at - flow.ats) > 1.3) { // a jump (link, End key): land there at once
-      flow.ks = flow.k; flow.ats = flow.at; const st = locate(flow.ats).step;
+    if (Math.abs(flow.k - flow.ks) + Math.abs(flow.at - flow.ats) + Math.abs(flow.r - flow.rs) > 1.3) { // a jump (link, End key): land there at once
+      flow.ks = flow.k; flow.ats = flow.at; flow.rs = flow.r; const st = locate(flow.ats).step;
       for (const b of bits) if (b.state === "free" && b.step !== st && !(b.step < 0 && flow.k < .4)) { flow.step = st; b.p.copy(away(b)); b.v.set(0, 0, 0); }
     }
     const q = 1 - Math.exp(-dt * 11);
     // one after the other: the film waits for the cup to land, and the cup waits for the film to rewind
-    const k = flow.ats > .01 ? 1 : flow.k, at = flow.ks > .995 ? flow.at : 0;
+    const k = flow.ats > .01 ? 1 : flow.k, at = flow.rs > .02 ? TOTAL : flow.ks > .995 ? flow.at : 0;
+    if (flow.r > .1) flow.ats = TOTAL; // the last pour is over by the time the light comes back
+    if (flow.at < TOTAL - .3) flow.rs = 0;
+    const r = flow.ats > TOTAL - .01 ? flow.r : 0; flow.rs += (r - flow.rs) * q; if (Math.abs(r - flow.rs) < .0008) flow.rs = r;
     flow.ks += (k - flow.ks) * q; if (Math.abs(k - flow.ks) < .0008) flow.ks = k;
     flow.ats += (at - flow.ats) * q; if (Math.abs(at - flow.ats) < .0008) flow.ats = at;
     if (flow.k < .9) flow.ats = 0;
-    const seen = Math.min(flow.ks, flow.k + .15); // on a fast way back up the film never stays over the light cream
+    const seen = Math.min(flow.ks, flow.k + .15), gone = Math.max(flow.rs, flow.r - .12); // on a fast way back up the film never stays over the light cream
     flow.ck = smooth(.04, .86, flow.ks);
     flow.flood = s / H - .05 + .16 * smooth(.8, 1, flow.k);
+    flow.cr = smooth(.1, .92, flow.rs); const pr = past / pinH; flow.dawn = past <= 0 ? -1 : pr * 1.02 - .03 + .11 * smooth(.92, 1, pr);
+    if (!served && flow.rs > .72) serve(); else if (served && flow.rs < .45) served = false;
     const l = locate(flow.ats); flow.step = l.step; flow.time = l.time; film.seek(l.frame, Math.abs(flow.at - flow.ats) > .012);
     if (l.step !== shownStep) { shownStep = l.step; o.onStep(l.step); }
-    const show = filmOn ? smooth(.84, .95, seen) : 0;
+    const show = filmOn ? smooth(.84, .95, seen) * (1 - smooth(.035, .1, gone)) : 0;
     o.film.style.opacity = String(show); o.glow.style.opacity = String(show * .5);
-    cup.visible = seen < .995 || !filmOn; cupMat.uniforms.uFade.value = filmOn ? 1 - smooth(.95, .995, seen) : 1;
+    cup.visible = seen < .995 || gone > 0 || !filmOn; cupMat.uniforms.uFade.value = filmOn ? Math.max(1 - smooth(.95, .995, seen), smooth(0, .035, gone)) : 1;
     if (W < 900) o.hero.style.setProperty("--gone", String(smooth(.12, .42, flow.k)));
     level?.setAttribute("y", String(48 - 48 * Math.max(0, (flow.ats - SCREENS[0]) / (TOTAL - SCREENS[0]))));
   }
   /** The open top of the glass, wherever it is now. */
   const mouth = { x: 0, y: 0, rx: 1, ry: 1, s: 1 };
   function readMouth() {
-    if (flow.ks > .95) { const r = rim(flow.time); mouth.x = filmX + fw / 2 - W / 2; mouth.y = H / 2 - (filmY + Math.max(.09, r.y) * fh); mouth.rx = r.half * fw * .95; mouth.ry = .16 * fh; mouth.s = filmS; }
+    if (flow.ks > .95 && flow.rs < .1) { const r = rim(flow.time); mouth.x = filmX + fw / 2 - W / 2; mouth.y = H / 2 - (filmY + Math.max(.09, r.y) * fh); mouth.rx = r.half * fw * .95; mouth.ry = .16 * fh; mouth.s = filmS; }
     else { mouth.x = cupAt.x; mouth.y = cupAt.y + (BASE - 230) * S; mouth.rx = 330 * S; mouth.ry = 230 * S; mouth.s = S; }
   }
 
@@ -275,7 +297,7 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
     for (const b of bits) { if (b.state !== "free" || !b.on) continue; const k = DIST / (DIST - b.p.z); if (Math.hypot(b.p.x * k - x, b.p.y * k - y) < b.r * .92 + slack && (!best || b.p.z > best.p.z)) best = b; }
     return best;
   };
-  const onCup = (x: number, y: number) => { if (flow.ks > .3) return false; const iy = BASE - (y - cupAt.y) / S, ix = (x - cupAt.x) / S; return iy > 20 && iy < 1270 && Math.abs(ix) < (iy < 430 ? 420 : 370 - (iy - 430) * .16); };
+  const onCup = (x: number, y: number) => { if (flow.ks > .3 && flow.rs < .8) return false; const iy = BASE - (y - cupAt.y) / S, ix = (x - cupAt.x) / S; return iy > 20 && iy < 1270 && Math.abs(ix) < (iy < 430 ? 420 : 370 - (iy - 430) * .16); };
   const overMouth = (b: Bit) => { const dx = (b.p.x - mouth.x) / mouth.rx, dy = (b.p.y - mouth.y) / mouth.ry; return dx * dx + dy * dy < 1; };
   const control = (t: EventTarget | null) => t instanceof Element && !!t.closest("a,button,[data-solid]");
 
@@ -319,8 +341,16 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
   root.addEventListener("pointerup", up); root.addEventListener("pointercancel", up); root.addEventListener("pointerleave", leave);
   root.addEventListener("touchstart", touch, { passive: false });
 
+  /** Out of the glass, up, and over to its place. */
+  function pop(b: Bit) {
+    b.state = "free"; b.loose = 0; b.mesh.visible = true; b.p.set(mouth.x + (Math.random() - .5) * mouth.rx * .7, mouth.y + 40 * mouth.s, 40);
+    b.v.set((b.home.x - mouth.x) * 1.1, H * (.9 + Math.random() * .5), 260); b.w.set((Math.random() - .5) * 14, (Math.random() - .5) * 14, (Math.random() - .5) * 9);
+  }
+  /** The cup lands: a splash, and everything that went into it comes out to say hello. */
+  function serve() { served = true; readMouth(); splash(); for (const b of bits) if (b.step === DONE && b.state === "free") pop(b); }
   function dive(b: Bit) { b.state = "dive"; b.t = 0; b.from.copy(b.p); }
-  function splash() {
+  function splash(only?: THREE.Color) {
+    for (let i = 0; i < DROPS; i++) (only ?? (i % 7 === 0 ? creamCol : i % 15 === 4 ? pist : brown)).toArray(tint, i * 3); dropGeo.attributes.tint.needsUpdate = true;
     squashV -= 5.2; jellyV += (Math.random() - .5) * 26;
     dp.forEach((d) => {
       const a = Math.random() * Math.PI * 2;
@@ -350,10 +380,11 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
     // ingredients
     for (const b of bits) {
       const bob = reduced ? 0 : 1;
-      b.on = b.step < 0 ? flow.ks < .42 : flow.ks > .8 && b.step === flow.step;
+      b.on = b.step < 0 ? flow.ks < .42 : b.step === DONE ? served : flow.ks > .8 && b.step === flow.step && flow.rs < .06;
+      b.k += ((pointed && b.step === DONE ? (b.kind === pointed ? 1.5 : .8) : 1) - b.k) * (1 - Math.exp(-9 * dt));
       if (!b.on && b.state === "free" && b.loose <= 0 && Math.abs(b.p.x) > W / 2 + b.r * 1.5) { b.mesh.visible = false; if (b.step >= 0) b.p.copy(away(b)); b.v.set(0, 0, 0); continue; }
       if (b.state !== "gone") b.mesh.visible = true;
-      if (b.state === "gone") { b.t -= dt; b.mesh.visible = false; if (b.t <= 0) { b.state = "free"; b.mesh.visible = true; b.p.set(b.home.x, H / 2 + b.r * 2, b.home.z); if (b.step >= 0) b.p.copy(away(b)); b.v.set(0, -200, 0); b.w.set(3, 2, 1); } continue; }
+      if (b.state === "gone") { b.t -= dt; b.mesh.visible = false; if (b.t <= 0 && b.step === DONE) { if (served) pop(b); else { b.state = "free"; b.p.copy(away(b)); } } else if (b.t <= 0) { b.state = "free"; b.mesh.visible = true; b.p.set(b.home.x, H / 2 + b.r * 2, b.home.z); if (b.step >= 0) b.p.copy(away(b)); b.v.set(0, -200, 0); b.w.set(3, 2, 1); } continue; }
       if (b.state === "dive") {
         b.t += dt / .62; const t = Math.min(1, b.t), a = Math.min(1, t / .45), c = Math.max(0, (t - .45) / .55);
         b.p.set(THREE.MathUtils.lerp(b.from.x, mouth.x + 40 * mouth.s, e3(a)), THREE.MathUtils.lerp(b.from.y, mouth.y + 210 * mouth.s, e3(a)) - c * c * 520 * mouth.s, THREE.MathUtils.lerp(b.from.z, -20, e3(a)));
@@ -396,11 +427,12 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
 
   function draw() {
     const show = entered ? e3(Math.min(1, (performance.now() - entered) / 1300)) : reduced ? 1 : 0;
-    const c = flow.ck; S = homeS * Math.pow(filmS / homeS, c);
-    cupAt.lerpVectors(homeAt, filmAt, c); cupAt.y += Math.sin(c * Math.PI) * 26 * homeS;
+    const a = flow.ck, z = flow.cr, c = a * (1 - z); // a: from the hero to the film, z: from the film to the finished cup
+    S = homeS * Math.pow(filmS / homeS, a); cupAt.lerpVectors(homeAt, filmAt, a); cupAt.y += Math.sin(a * Math.PI) * 26 * homeS;
+    if (z > 0) { S *= Math.pow(readyS / filmS, z); cupAt.lerp(readyAt, z); }
     const sx = cupAt.x + W / 2, sy = cupAt.y + H / 2; shadow.set(sx + 26 * S, sy - 6 * S, 520 * S, 105 * S);
     cup.scale.set(S * (1 - squash * .5), S * (1 + squash), S * (1 - squash * .5) * (1 - c * .97)); // flat as the picture when it lands on the film
-    cup.position.set(cupAt.x, cupAt.y, 0); cup.rotation.set(pitch * (1 - c), yaw * (1 - c) + Math.sin(c * Math.PI) * .22, 0);
+    cup.position.set(cupAt.x, cupAt.y, 0); cup.rotation.set(pitch * (1 - c), yaw * (1 - c) + (z > 0 ? -Math.sin(z * Math.PI) * .34 : Math.sin(c * Math.PI) * .22), 0);
     cupMat.uniforms.uTime.value = time; cupMat.uniforms.uJelly.value = jelly * .5 - yawV * .12;
     cupMat.uniforms.uPointer.value.set(ptr.in ? (ptr.x - cupAt.x) / (W * .3) : -.5, ptr.in ? (ptr.y - imgY(700)) / (H * .5) : .6);
     let shade = 0; for (const v of blobs) v.set(0, 0, 0, 0);
@@ -409,6 +441,7 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
       // on entry everything bursts out of the cup
       const k = b.state === "free" && b.step < 0 ? e3(THREE.MathUtils.clamp(show * 1.5 - i * .035, 0, 1)) : 1;
       b.mesh.position.set(THREE.MathUtils.lerp(cupAt.x, b.p.x, k), THREE.MathUtils.lerp(imgY(300), b.p.y, k) + Math.sin(k * Math.PI) * 90, THREE.MathUtils.lerp(-40, b.p.z, k));
+      if (b.step === DONE) b.mesh.scale.setScalar((b.r * b.k * 2) / 488);
       const lift = b.mesh.position.z, off = b.state === "gone" || b.state === "dive";
       if (shade < 18) blobs[shade++].set(b.mesh.position.x + W / 2 + 14 + lift * .16, b.mesh.position.y + H / 2 - 20 - lift * .26, off ? 0 : b.r * (1 + lift * .0008) * k, .62 - lift * .0011);
     });
@@ -418,7 +451,7 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
       drops.setMatrixAt(i, M);
     });
     drops.instanceMatrix.needsUpdate = true;
-    cream.frame(time, blobs, shadow, center, flow.flood, 1 - smooth(.8, .95, flow.ks));
+    cream.frame(time, blobs, shadow, center, flow.flood, flow.dawn, Math.max(1 - smooth(.8, .95, flow.ks), smooth(.6, 1, flow.rs)));
     renderer.render(scene, camera);
   }
 
@@ -436,7 +469,7 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
   if (film) await Promise.race([film.first.catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
   await Promise.all([renderer.compileAsync(scene, camera)]);
   draw(); kick();
-  const ro = new ResizeObserver(() => { layout(); draw(); }); ro.observe(stage); ro.observe(slot); ro.observe(o.film);
+  const ro = new ResizeObserver(() => { layout(); draw(); }); ro.observe(stage); ro.observe(slot); ro.observe(o.film); ro.observe(o.bigSlot); ro.observe(root);
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); else { cancelAnimationFrame(raf); raf = 0; } }); io.observe(root);
   if (process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__hero = {
     get bits() { return bits; }, get yaw() { return yaw; }, flow, mouth, step, readScroll, info: renderer.info, cupAt, get S() { return S; }, mouthY: () => mouth.y,
@@ -447,6 +480,12 @@ export async function createWorld(o: { root: HTMLElement; hero: HTMLElement; jou
   return {
     enter() { if (!entered) { entered = performance.now(); if (!reduced) squashV -= 3; film?.load(false); kick(); } },
     setPaused(p) { paused = p; },
+    point(id) {
+      if (id === pointed || !served) return; pointed = id; if (!id) return;
+      if (id === "pour") splash(brown); else if (id === "cream") splash(creamCol);
+      else for (const b of bits) if (b.step === DONE && b.kind === id && b.state === "free") { b.v.y += H * .55; b.w.set((Math.random() - .5) * 9, 9, 0); }
+      kick();
+    },
     dispose() {
       film?.dispose(); cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
       root.removeEventListener("pointerdown", down); root.removeEventListener("pointermove", move); root.removeEventListener("pointerup", up);

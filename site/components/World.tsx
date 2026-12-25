@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Hero from "./hero/Hero";
 import Journey from "./journey/Journey";
+import Ready from "./ready/Ready";
 import type { WorldScene } from "./hero/scene";
 
-/** One pinned stage behind and in front of two zones: the hero and the journey share the cup, the counter and the ingredients. */
+/** One pinned stage behind and in front of three zones: the hero, the journey and the finished cup share the cup, the counter and the ingredients. */
 export default function World() {
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLCanvasElement>(null), cream = useRef<HTMLCanvasElement>(null);
   const film = useRef<HTMLCanvasElement>(null), glow = useRef<HTMLCanvasElement>(null);
@@ -22,7 +23,7 @@ export default function World() {
     if (reduced) still();
     // next tick, so a mount that is thrown away at once (React in development) never touches the canvases
     const start = window.setTimeout(() => import("./hero/scene").then(({ createWorld }) => createWorld({
-      root: el, hero, journey: el.querySelector<HTMLElement>(".journey")!, slot: el.querySelector<HTMLElement>(".cup-slot")!,
+      root: el, hero, journey: el.querySelector<HTMLElement>(".journey")!, bigSlot: el.querySelector<HTMLElement>(".big-slot")!, slot: el.querySelector<HTMLElement>(".cup-slot")!,
       scene: stage.current!, cream: cream.current!, film: film.current!, glow: glow.current!, reduced, onStep: setStep, onFilmError: still,
     }))
       .then((s) => { if (dead) return s.dispose(); api.current = s; el.dataset.live = ""; if (hero.dataset.inView !== undefined) s.enter(); ready(); })
@@ -31,6 +32,7 @@ export default function World() {
   }, []);
   useEffect(() => { api.current?.setPaused(paused); }, [paused]);
 
+  const point = useCallback((id: string | null) => api.current?.point(id), []);
   const pause = { paused, toggle: () => setPaused((p) => !p) };
   return (
     <div ref={root} className="world">
@@ -42,6 +44,7 @@ export default function World() {
       <div className="layer top" aria-hidden><div className="front"><canvas ref={stage} className="stage" /></div></div>
       <Hero pause={pause} />
       <Journey pause={pause} step={step} />
+      <Ready pause={pause} onPoint={point} />
     </div>
   );
 }

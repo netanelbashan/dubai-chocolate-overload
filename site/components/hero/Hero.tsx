@@ -1,4 +1,5 @@
 "use client";
+import { asset } from "@/lib/asset";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Pause, { type PauseState } from "@/components/Pause";
@@ -15,7 +16,7 @@ export default function Hero({ pause }: { pause: PauseState }) {
   return (
     <section className="hero" aria-labelledby="hero-name">
       <div className="cup-slot">
-        <img src="/hero/cup-poster.webp" width={720} height={1367} fetchPriority="high" draggable={false}
+        <img src={asset("/hero/cup-poster.webp")} width={720} height={1367} fetchPriority="high" draggable={false}
           alt="כוס שקופה עם שכבות של בראוניז, שוקולד, קרם פיסטוק וגלידת וניל, קצפת וחטיף שוקולד דובאי למעלה, ושברי פיסטוק על השפה" />
       </div>
       <div className="copy">

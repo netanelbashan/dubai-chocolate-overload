@@ -1,4 +1,5 @@
 "use client";
+import { asset } from "@/lib/asset";
 import Link from "next/link";
 import { useRef } from "react";
 
@@ -9,7 +10,7 @@ export default function Header() {
   const close = () => sheet.current?.close();
   return (
     <header className="bar">
-      <Link className="logo" href="/" aria-label="Dubai Chocolate Overload, לדף הבית"><img src="/symbol.svg" alt="" width={48} height={48} /></Link>
+      <Link className="logo" href="/" aria-label="Dubai Chocolate Overload, לדף הבית"><img src={asset("/symbol.svg")} alt="" width={48} height={48} /></Link>
       <nav aria-label="ראשי">{LINKS.map(([h, t]) => <Link key={h} className="navlink" href={h} prefetch={false}>{t}</Link>)}</nav>
       <Link className="btn" href="/order" prefetch={false}>להזמנת הכוס</Link>
       <button type="button" className="burger" aria-label="פתיחת התפריט" onClick={() => sheet.current?.showModal()}>
@@ -21,7 +22,7 @@ export default function Header() {
         </button>
         {LINKS.map(([h, t]) => <Link key={h} className="big" href={h} prefetch={false} onClick={close}>{t}</Link>)}
         <Link className="big" href="/order" prefetch={false} onClick={close}>להזמנת הכוס</Link>
-        <img className="sheet-cup" src="/hero/cup-poster.webp" alt="" loading="lazy" width={720} height={1367} />
+        <img className="sheet-cup" src={asset("/hero/cup-poster.webp")} alt="" loading="lazy" width={720} height={1367} />
       </dialog>
     </header>
   );

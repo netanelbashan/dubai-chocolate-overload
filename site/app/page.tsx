@@ -9,8 +9,8 @@ export default function Home() {
       <Header />
       <main id="main">
         <World />
-        {/* Zone 3, the finished cup, replaces this strip once the journey is approved. */}
-        <section id="ready" className="next"><p>כאן תחכה הכוס המוכנה. האזור ייבנה אחרי אישור המסע.</p></section>
+        {/* Zone 4 replaces this strip once the finished cup is approved. */}
+        <section className="next"><p>כאן יבוא אזור 4, החטיף. הוא ייבנה אחרי אישור הכוס המוכנה.</p></section>
       </main>
     </>
   );

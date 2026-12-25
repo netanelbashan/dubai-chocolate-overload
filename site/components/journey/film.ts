@@ -1,3 +1,4 @@
+import { asset } from "@/lib/asset";
 import data from "./film.json";
 
 export const STEPS = data.steps;
@@ -16,7 +17,7 @@ export function locate(at: number) {
   return { step: i, x, frame: Math.min(FRAMES - 1, STARTS[i] + s.n * run), time: s.t0 + (s.t1 - s.t0) * run };
 }
 
-export const frameUrl = (size: "large" | "small", i: number) => `/film/${size}/${String(i).padStart(3, "0")}.avif`;
+export const frameUrl = (size: "large" | "small", i: number) => asset(`/film/${size}/${String(i).padStart(3, "0")}.avif`);
 
 /** Rim of the glass through the film: [second, height from the top, half width], as parts of the picture. */
 const RIM = [[0, .28, .37], [2, .5, .3], [3.4, .74, .28], [3.8, .62, .29], [4, .49, .36], [4.2, .33, .38], [4.4, .2, .4], [5, .07, .44], [5.4, .04, .47], [7.9, .04, .47], [8.2, .06, .47], [8.6, .17, .46], [9, .31, .44], [10.2, .34, .45], [11, .36, .44], [11.5, .5, .4], [11.8, .67, .41], [12.6, .68, .41], [13, .5, .39], [13.6, .38, .37], [15, .3, .37], [20, .28, .37]];

@@ -43,12 +43,15 @@ void main(){ gl_FragColor = vec4(at(v + vec2(uE.x, 0.)) - at(v - vec2(uE.x, 0.))
 
 const drawFrag = /* glsl */ `
 precision highp float; varying vec2 v;
-uniform sampler2D uH, uFolds; uniform vec2 uE, uPx, uRes; uniform float uTime; uniform vec2 uCenter; uniform vec4 uBlobs[18]; uniform vec4 uCup; uniform float uFlood, uShade;
+uniform sampler2D uH, uFolds; uniform vec2 uE, uPx, uRes; uniform float uTime; uniform vec2 uCenter; uniform vec4 uBlobs[18]; uniform vec4 uCup; uniform float uFlood, uDawn, uShade;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // the chocolate rises from below: how far a point sits under its edge
-float under(vec2 uv){ float x = uv.x * uRes.x / uRes.y; float swell = smoothstep(-.1, .1, uFlood) * smoothstep(1.25, .8, uFlood);
-  return uFlood + swell * (.030 * sin(x * 4.6 + uTime * .7) + .016 * sin(x * 11. - uTime * 1.1) + .010 * sin(x * 2.3 - uTime * .4 + 1.7)) - uv.y; }
-float height(vec2 uv){ return texture2D(uH, uv).r * .20 + .055 * (1. - exp(-max(under(uv), 0.) * 42.)); }
+float edge(vec2 uv, float level){ float x = uv.x * uRes.x / uRes.y; float swell = smoothstep(-.1, .1, level) * smoothstep(1.25, .8, level);
+  return level + swell * (.030 * sin(x * 4.6 + uTime * .7) + .016 * sin(x * 11. - uTime * 1.1) + .010 * sin(x * 2.3 - uTime * .4 + 1.7)) - uv.y; }
+// an edge that is off the screen costs nothing
+float under(vec2 uv){ if (uFlood < -.2) return -1.; if (uFlood > 1.3) return 1.; return edge(uv, uFlood); }
+float dawn(vec2 uv){ if (uDawn < -.2) return -1.; return edge(uv + vec2(.37, 0.), uDawn); } // after the journey the pistachio cream rises over it
+float height(vec2 uv){ return texture2D(uH, uv).r * .20 + .055 * (1. - exp(-max(under(uv), 0.) * 42.)) + .055 * (1. - exp(-max(dawn(uv), 0.) * 42.)); }
 void main(){
   vec2 e = uE, f = texture2D(uFolds, v).rg;
   float hx = height(v + vec2(e.x, 0.)) - height(v - vec2(e.x, 0.)) + f.x;
@@ -63,6 +66,9 @@ void main(){
   float d = under(v), choc = smoothstep(-.6 / uRes.y, .6 / uRes.y, d);
   c *= 1. - .30 * smoothstep(.045, 0., -d) * (1. - choc);
   vec3 dark = lit > 0. ? mix(vec3(.155, .062, .036), vec3(.36, .155, .085), min(lit * 1.5, 1.)) : mix(vec3(.155, .062, .036), vec3(.085, .030, .018), min(-lit * 1.3, 1.));
+  float w = dawn(v), lightUp = smoothstep(-.6 / uRes.y, .6 / uRes.y, w);
+  dark *= 1. - .45 * smoothstep(.045, 0., -w);
+  choc *= 1. - lightUp;
   c = mix(c, dark, choc);
   float gloss = pow(max(dot(reflect(-L, n), vec3(0., 0., 1.)), 0.), 38.);
   c += mix(vec3(1., .98, .86) * .10, vec3(1., .80, .62) * .20, choc) * gloss;
@@ -80,13 +86,14 @@ void main(){
 export type Cream = {
   resize(w: number, h: number): void;
   stir(x: number, y: number, on: boolean): void;
-  frame(t: number, blobs: THREE.Vector4[], cup: THREE.Vector4, center: THREE.Vector2, flood: number, shade: number): void;
+  frame(t: number, blobs: THREE.Vector4[], cup: THREE.Vector4, center: THREE.Vector2, flood: number, dawn: number, shade: number): void;
   dispose(): void;
 };
 
 export function createCream(canvas: HTMLCanvasElement): Cream {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // colours below are written as final sRGB
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   const cam = new THREE.Camera();
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false;
@@ -98,7 +105,7 @@ export function createCream(canvas: HTMLCanvasElement): Cream {
     uAspect: { value: 1 }, uForce: { value: 0 }, uRadius: { value: .05 }, uKeep: { value: .9965 } } });
   const draw = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: drawFrag, depthTest: false, depthWrite: false, uniforms: {
     uH: { value: null }, uFolds: { value: null }, uE: { value: new THREE.Vector2() }, uPx: { value: new THREE.Vector2() }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uCenter: { value: new THREE.Vector2(.5, .4) },
-    uBlobs: { value: Array.from({ length: 18 }, () => new THREE.Vector4()) }, uCup: { value: new THREE.Vector4(0, 0, 1, 1) }, uFlood: { value: -1 }, uShade: { value: 1 } } });
+    uBlobs: { value: Array.from({ length: 18 }, () => new THREE.Vector4()) }, uCup: { value: new THREE.Vector4(0, 0, 1, 1) }, uFlood: { value: -1 }, uDawn: { value: -1 }, uShade: { value: 1 } } });
   const small = new THREE.WebGLRenderTarget(4, 4, opts);
   const fold = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: foldFrag, depthTest: false, depthWrite: false, uniforms: { uRes: { value: new THREE.Vector2(1, 1) }, uCenter: { value: new THREE.Vector2() }, uE: { value: new THREE.Vector2() }, uTime: { value: 0 } } });
   const p = new THREE.Vector2(-9, -9), last = new THREE.Vector2(-9, -9);
@@ -120,7 +127,7 @@ export function createCream(canvas: HTMLCanvasElement): Cream {
       if (last.x < -1 || !on) last.copy(p);
       force = on ? 1 : 0;
     },
-    frame(t, blobs, cup, center, flood, shade) {
+    frame(t, blobs, cup, center, flood, dawn, shade) {
       const moved = p.distanceTo(last);
       sim.uniforms.uPrev.value = a.texture; sim.uniforms.uA.value.copy(last); sim.uniforms.uB.value.copy(p);
       sim.uniforms.uForce.value = moved > .0004 ? force * .85 : 0;
@@ -128,7 +135,7 @@ export function createCream(canvas: HTMLCanvasElement): Cream {
       quad.material = sim; renderer.setRenderTarget(b); renderer.render(scene, cam);
       renderer.setRenderTarget(null); [a, b] = [b, a];
       const u = draw.uniforms;
-      u.uH.value = a.texture; u.uTime.value = t; u.uCup.value.copy(cup); u.uCenter.value.copy(center); u.uFlood.value = flood; u.uShade.value = shade;
+      u.uH.value = a.texture; u.uTime.value = t; u.uCup.value.copy(cup); u.uCenter.value.copy(center); u.uFlood.value = flood; u.uDawn.value = dawn; u.uShade.value = shade;
       for (let i = 0; i < 18; i++) { if (blobs[i]) u.uBlobs.value[i].copy(blobs[i]); else u.uBlobs.value[i].set(0, 0, 0, 0); }
       const q = fold.uniforms; q.uRes.value.copy(u.uRes.value); q.uCenter.value.copy(u.uCenter.value); q.uE.value.copy(u.uE.value); q.uTime.value = t;
       u.uFolds.value = small.texture; quad.material = fold; renderer.setRenderTarget(small); renderer.render(scene, cam); renderer.setRenderTarget(null);
